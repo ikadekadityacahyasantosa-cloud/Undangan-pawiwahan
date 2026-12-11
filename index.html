@@ -38,7 +38,7 @@
       justify-content: center;
       padding: 24px;
       background: radial-gradient(circle at top, #fffdf8 0%, #eadbc2 100%);
-      transition: opacity 0.5s ease, visibility 0.5s ease;
+      transition: opacity 0.45s ease, visibility 0.45s ease;
     }
 
     .cover.hidden {
@@ -89,6 +89,7 @@
       max-width: 320px;
       border-top: 1px solid var(--border);
       border-bottom: 1px solid var(--border);
+      word-break: break-word;
     }
 
     .btn-open,
@@ -226,7 +227,7 @@
       <h1>Mempelai Pria &amp; Mempelai Wanita</h1>
       <p class="guest-label">Kepada Yth. Bapak/Ibu/Saudara/i:</p>
       <div class="guest-name" id="guestName">Tamu Undangan</div>
-      <button class="btn-open" type="button" onclick="openInvitation()">Let's Open</button>
+      <button class="btn-open" id="openBtn" type="button">Let's Open</button>
     </div>
   </div>
 
@@ -271,7 +272,7 @@
     <section class="card">
       <h2 class="section-title">Ucapan &amp; Konfirmasi</h2>
       <p>Kirimkan doa, ucapan, atau konfirmasi kehadiran Anda langsung melalui WhatsApp.</p>
-      <form class="rsvp-form" onsubmit="sendWhatsAppGreeting(event)">
+      <form class="rsvp-form" id="rsvpForm">
         <div class="form-group">
           <label for="senderName">Nama Anda</label>
           <input id="senderName" type="text" placeholder="Masukkan nama Anda" required />
@@ -297,94 +298,131 @@
     </section>
   </main>
 
-  <button class="music-btn" id="musicBtn" type="button" onclick="toggleMusic()">
+  <button class="music-btn" id="musicBtn" type="button">
     Musik: Off
   </button>
 
   <script>
-    const OWNER_WHATSAPP = "6285858259533";
+    (function () {
+      const OWNER_WHATSAPP = "6285858259533";
+      const TARGET_TIMESTAMP = new Date("2027-03-17T09:00:00+08:00").getTime();
 
-    const params = new URLSearchParams(window.location.search);
-    const rawGuest = params.get("to");
-    const guestEl = document.getElementById("guestName");
-    const senderInput = document.getElementById("senderName");
+      const params = new URLSearchParams(window.location.search);
+      const rawGuest = params.get("to");
+      const guestEl = document.getElementById("guestName");
+      const senderInput = document.getElementById("senderName");
 
-    if (rawGuest && rawGuest.trim() !== "") {
-      const cleanGuest = rawGuest.trim();
-      guestEl.textContent = cleanGuest;
-      senderInput.value = cleanGuest;
-    }
-
-    const music = document.getElementById("bg-music");
-    const musicBtn = document.getElementById("musicBtn");
-
-    function updateMusicButton() {
-      if (!music || music.paused) {
-        musicBtn.textContent = "Musik: Off";
-      } else {
-        musicBtn.textContent = "Musik: On";
+      if (rawGuest && rawGuest.trim() !== "") {
+        const cleanGuest = rawGuest.trim();
+        if (guestEl) guestEl.textContent = cleanGuest;
+        if (senderInput) senderInput.value = cleanGuest;
       }
-    }
 
-    function openInvitation() {
-      document.getElementById("cover").classList.add("hidden");
+      const music = document.getElementById("bg-music");
+      const musicBtn = document.getElementById("musicBtn");
+      const coverEl = document.getElementById("cover");
+      const openBtn = document.getElementById("openBtn");
+      const rsvpForm = document.getElementById("rsvpForm");
+
+      function updateMusicButton() {
+        if (!musicBtn) return;
+        if (!music || music.paused) {
+          musicBtn.textContent = "Musik: Off";
+        } else {
+          musicBtn.textContent = "Musik: On";
+        }
+      }
+
+      function playMusicSafe() {
+        if (!music) return;
+        const playPromise = music.play();
+        if (playPromise && typeof playPromise.then === "function") {
+          playPromise.then(updateMusicButton).catch(updateMusicButton);
+        } else {
+          updateMusicButton();
+        }
+      }
+
+      if (openBtn) {
+        openBtn.addEventListener("click", function () {
+          if (coverEl) coverEl.classList.add("hidden");
+          playMusicSafe();
+        });
+      }
+
+      if (musicBtn) {
+        musicBtn.addEventListener("click", function () {
+          if (!music) return;
+          if (music.paused) {
+            playMusicSafe();
+          } else {
+            music.pause();
+            updateMusicButton();
+          }
+        });
+      }
+
       if (music) {
-        music.play().then(updateMusicButton).catch(updateMusicButton);
-      }
-    }
-
-    function toggleMusic() {
-      if (!music) return;
-      if (music.paused) {
-        music.play().then(updateMusicButton).catch(updateMusicButton);
-      } else {
-        music.pause();
-        updateMusicButton();
-      }
-    }
-
-    function sendWhatsAppGreeting(event) {
-      event.preventDefault();
-      const name = document.getElementById("senderName").value.trim();
-      const status = document.getElementById("attendance").value;
-      const msg = document.getElementById("messageText").value.trim();
-
-      const text =
-        `Halo, saya *${name}*.\n` +
-        `Konfirmasi Kehadiran: *${status}*\n` +
-        `Ucapan & Doa: ${msg}`;
-
-      const waUrl = `https://wa.me/${OWNER_WHATSAPP}?text=${encodeURIComponent(text)}`;
-      window.open(waUrl, "_blank", "noopener,noreferrer");
-    }
-
-    const targetDate = new Date("2027-03-17T09:00:00+08:00").getTime();
-
-    function updateCountdown() {
-      const now = Date.now();
-      const diff = targetDate - now;
-
-      if (diff <= 0) {
-        document.getElementById("days").textContent = "00";
-        document.getElementById("hours").textContent = "00";
-        document.getElementById("minutes").textContent = "00";
-        document.getElementById("seconds").textContent = "00";
-        return;
+        music.addEventListener("play", updateMusicButton);
+        music.addEventListener("pause", updateMusicButton);
       }
 
-      const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-      const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
-      const minutes = Math.floor((diff / (1000 * 60)) % 60);
-      const seconds = Math.floor((diff / 1000) % 60);
+      if (rsvpForm) {
+        rsvpForm.addEventListener("submit", function (event) {
+          event.preventDefault();
+          const nameEl = document.getElementById("senderName");
+          const statusEl = document.getElementById("attendance");
+          const msgEl = document.getElementById("messageText");
 
-      document.getElementById("days").textContent = String(days).padStart(2, "0");
-      document.getElementById("hours").textContent = String(hours).padStart(2, "0");
-      document.getElementById("minutes").textContent = String(minutes).padStart(2, "0");
-      document.getElementById("seconds").textContent = String(seconds).padStart(2, "0");
-    }
+          const name = nameEl ? nameEl.value.trim() : "";
+          const status = statusEl ? statusEl.value : "Hadir";
+          const msg = msgEl ? msgEl.value.trim() : "";
 
-    updateCountdown();
-    setInterval(updateCountdown, 1000);
+          const text =
+            "Halo, saya *" + name + "*.\n" +
+            "Konfirmasi Kehadiran: *" + status + "*\n" +
+            "Ucapan & Doa: " + msg;
+
+          const waUrl = "https://wa.me/" + OWNER_WHATSAPP + "?text=" + encodeURIComponent(text);
+          window.open(waUrl, "_blank", "noopener,noreferrer");
+        });
+      }
+
+      const daysEl = document.getElementById("days");
+      const hoursEl = document.getElementById("hours");
+      const minutesEl = document.getElementById("minutes");
+      const secondsEl = document.getElementById("seconds");
+
+      function setCountdownText(d, h, m, s) {
+        if (daysEl) daysEl.textContent = d;
+        if (hoursEl) hoursEl.textContent = h;
+        if (minutesEl) minutesEl.textContent = m;
+        if (secondsEl) secondsEl.textContent = s;
+      }
+
+      function updateCountdown() {
+        const diff = TARGET_TIMESTAMP - Date.now();
+        if (diff <= 0) {
+          setCountdownText("00", "00", "00", "00");
+          return;
+        }
+
+        const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+        const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
+        const minutes = Math.floor((diff / (1000 * 60)) % 60);
+        const seconds = Math.floor((diff / 1000) % 60);
+
+        setCountdownText(
+          String(days).padStart(2, "0"),
+          String(hours).padStart(2, "0"),
+          String(minutes).padStart(2, "0"),
+          String(seconds).padStart(2, "0")
+        );
+      }
+
+      updateCountdown();
+      setInterval(updateCountdown, 1000);
+    })();
   </script>
 </body>
 </html>
